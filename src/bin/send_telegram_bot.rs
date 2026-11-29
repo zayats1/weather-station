@@ -246,8 +246,11 @@ pub async fn web_task(
     let request_interval = REQUEST_INTERVAL
         .and_then(|t| t.parse::<u64>().ok().map(Duration::from_millis))
         .unwrap_or(DEFAULT_REQUEST_INTERVAL);
-    let mut url = String::<200>::new();
+    let mut url = String::<160>::new();
     write!(url, "https://api.telegram.org/bot{}/sendMessage", BOT_TOKEN).unwrap(); // todo handling errors
+
+    let mut payload = String::<200>::new();
+
     loop {
         let measturments = receiver.receive().await;
         let temperature = measturments.temperature;
@@ -255,57 +258,28 @@ pub async fn web_task(
         let pressure = measturments.pressure;
         defmt::println!("{:?}", measturments);
 
-        update_value(
-            &mut client,
-            &mut rx_buffer,
-            &mut url,
-            temperature,
-            "Temperature",
-            "*C",
-        )
-        .await;
-        update_value(
-            &mut client,
-            &mut rx_buffer,
-            &mut url,
-            humidity,
-            "Humidity",
-            "%",
-        )
-        .await;
-        update_value(
-            &mut client,
-            &mut rx_buffer,
-            &mut url,
-            pressure,
-            "Atmospheric pressure",
-            "kPa",
-        )
-        .await;
+        payload.clear();
+        write!(
+        payload,
+        r#"{{"chat_id":"{}","text":"temperature:{:.2}*C, humidity:{:.2} %, Pressure:{:.2} Kpa "}}"#,
+        CHAT_ID, temperature,humidity,pressure
+    )
+    .unwrap();
+        send_to_telegram(&mut client, &mut rx_buffer, &mut url, &mut payload).await;
 
         Timer::after(request_interval).await;
     }
 }
 
-async fn update_value<'a, T, D, const N: usize>(
+async fn send_to_telegram<'a, T, D, const N: usize, const M: usize>(
     client: &mut HttpClient<'a, T, D>,
     rx_buffer: &mut [u8],
     url: &mut String<N>,
-    value: f32,
-    label: &str,
-    unit: &str,
+    payload: &mut String<M>,
 ) where
     T: embedded_nal_async::TcpConnect + 'a,
     D: embedded_nal_async::Dns + 'a,
 {
-    let mut payload = String::<256>::new();
-    write!(
-        payload,
-        r#"{{"chat_id":"{}","text":"{}: {:.2} {}"}}"#,
-        CHAT_ID, label, value, unit
-    )
-    .unwrap();
-
     let sending_result = client.request(Method::POST, url).await;
     match sending_result {
         Ok(reqwest) => {
