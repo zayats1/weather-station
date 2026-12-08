@@ -18,21 +18,26 @@ use esp_hal::gpio::{Flex, InputConfig, OutputConfig, Pull};
 use esp_hal::i2c;
 use esp_hal::{clock::CpuClock, rng::Rng, timer::timg::TimerGroup};
 
-
 use picoserve::{AppRouter, AppWithStateBuilder};
 
+use defmt::{debug, info};
 use esp_hal::i2c::master::I2c;
 use weather_station::http_server::server::{AppProps, AppState, web_task};
 use weather_station::network::dhcp::run_dhcp;
 use weather_station::network::network_tasks::connection_ap;
 use weather_station::network::network_tasks::net_task;
+use weather_station::round_up;
 use weather_station::sensors::dht11::Dht11;
 use weather_station::{NormalizedMeasurments, TheChannel, TheHumidityChannel, make_static, to_kpa};
-use weather_station::round_up;
-use defmt::{debug, info};
 
 const GW_IP_ADDR_ENV: Option<&'static str> = Some("192.168.1.1");
-const SSID: &str = "WeatherStation";
+
+const SSID: &str = match option_env!("SSID") {
+    Some(ssid) => ssid,
+    None => "WeatherStation",
+};
+
+const PASSWORD: Option<&str> = option_env!("PASSWORD");
 
 const INTERVAL: Duration = Duration::from_millis(100);
 
@@ -58,9 +63,21 @@ async fn main(spawner: Spawner) {
     // THIS IS IMPORTANT FOR WIFI AND BLE: You MUST start the scheduler
     // before initializing the radio!
     esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
-    let access_point_config = esp_radio::wifi::Config::AccessPoint(
-        esp_radio::wifi::ap::AccessPointConfig::default().with_ssid(SSID.try_into().unwrap()),
-    );
+
+    
+    let access_point_config = if let Some(password) = PASSWORD {
+        esp_radio::wifi::Config::AccessPoint(
+            esp_radio::wifi::ap::AccessPointConfig::default()
+                .with_ssid(SSID.try_into().unwrap())
+                .with_authentication(
+                    esp_radio::wifi::AuthenticationMethodConfig::WpaWpa2Personal(password.try_into().unwrap()),
+                ),
+        )
+    } else {
+        esp_radio::wifi::Config::AccessPoint(
+            esp_radio::wifi::ap::AccessPointConfig::default().with_ssid(SSID.try_into().unwrap()),
+        )
+    };
 
     info!("Starting wifi");
     let device = esp_radio::wifi::Interface::access_point();
@@ -197,4 +214,3 @@ async fn main(spawner: Spawner) {
         Timer::after(INTERVAL).await;
     }
 }
-
