@@ -1,10 +1,16 @@
 body {
     display: flex;
-    flex-flow: column nowrap;
+    flex-flow: column;
     align-items: center;
 }
 
 button {
     margin: 1em 0;
     padding: 1em;
+}
+
+form {
+    display: flex;
+    flex-flow: column;
+    align-items: center;
 }

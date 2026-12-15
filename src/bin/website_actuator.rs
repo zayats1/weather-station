@@ -2,16 +2,14 @@
 #![no_main]
 #![feature(impl_trait_in_assoc_type)]
 
-
 use core::{net::Ipv4Addr, str::FromStr};
-
 
 use embassy_executor::Spawner;
 use embassy_net::{Ipv4Cidr, Stack, StackResources, StaticConfigV4};
 use embassy_sync::{blocking_mutex::raw::CriticalSectionRawMutex, mutex::Mutex};
 
-use defmt::println;
 use defmt::info;
+use defmt::println;
 
 use esp_hal::{
     clock::CpuClock,
@@ -20,7 +18,6 @@ use esp_hal::{
     timer::timg::TimerGroup,
 };
 
-
 use picoserve::{
     AppBuilder, AppRouter,
     extract::State,
@@ -28,7 +25,6 @@ use picoserve::{
     response::{DebugValue, File},
     routing::{PathRouter, get, parse_path_segment},
 };
-
 
 use panic_rtt_target as _;
 const GW_IP_ADDR_ENV: Option<&'static str> = Some("192.168.1.1");
@@ -40,11 +36,9 @@ const SSID: &str = match option_env!("SSID") {
 
 const PASSWORD: Option<&str> = option_env!("PASSWORD");
 
-
-
 const WEB_TASK_POOL_SIZE: usize = 8;
 
-
+// led could be an actuator
 
 type LedMutex = Mutex<CriticalSectionRawMutex, Output<'static>>;
 
@@ -77,7 +71,14 @@ impl AppBuilder for AppProps {
                     files: &[
                         ("", File::html(include_str!("website/index.html"))),
                         ("index.css", File::css(include_str!("website/index.css"))),
-                        ("index.js", File::javascript(include_str!("website/index.js"))),
+                        (
+                            "index.js",
+                            File::javascript(include_str!("website/index.js")),
+                        ),
+                        (
+                            "Thanks.html",
+                            File::html(include_str!("website/Thanks.html")),
+                        ),
                     ],
                     sub_directories: &[],
                 }
@@ -89,7 +90,8 @@ impl AppBuilder for AppProps {
                 |led_is_on: bool, State(SharedLed(led)): State<SharedLed>| async move {
                     println!("Setting led to {}", if led_is_on { "ON" } else { "OFF" });
                     let mut led = led.lock().await;
-                    if led_is_on {
+                    if !led_is_on {
+                        //inverted logic for some reason
                         led.set_high();
                     } else {
                         led.set_low();
@@ -103,8 +105,6 @@ impl AppBuilder for AppProps {
 }
 
 static CONFIG: picoserve::Config = picoserve::Config::const_default().keep_connection_alive();
-
-
 
 #[embassy_executor::task(pool_size = WEB_TASK_POOL_SIZE)]
 async fn web_task(task_id: usize, stack: Stack<'static>, app: &'static AppRouter<AppProps>) -> ! {
@@ -168,17 +168,15 @@ async fn main(spawner: Spawner) {
 
     let seed = (rng.random() as u64) << 32 | rng.random() as u64;
 
-
     let gw_ip_addr_str = GW_IP_ADDR_ENV.unwrap_or("192.168.2.1");
 
-    
     let gw_ip_addr = Ipv4Addr::from_str(gw_ip_addr_str).expect("failed to parse gateway ip");
-     let config = embassy_net::Config::ipv4_static(StaticConfigV4 {
+    let config = embassy_net::Config::ipv4_static(StaticConfigV4 {
         address: Ipv4Cidr::new(gw_ip_addr, 24),
         gateway: Some(gw_ip_addr),
         dns_servers: Default::default(),
     });
-     // Init network stack
+    // Init network stack
     let (stack, runner) = embassy_net::new(
         device,
         config,
@@ -198,7 +196,6 @@ async fn main(spawner: Spawner) {
         }
         .build_app()
     );
-   
 
     for task_id in 0..WEB_TASK_POOL_SIZE {
         spawner.spawn(web_task(task_id, stack, app).unwrap());

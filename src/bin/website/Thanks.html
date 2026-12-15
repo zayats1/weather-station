@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+
+<html lang="en, ua">
+
+</html>
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Danke dir</title>
+    <link rel="stylesheet" href="index.css">
+</head>
+
+<body>
+    <h1 id="my_result">wait</h1>
+    <script>
+        const params = new URLSearchParams(window.location.search);
+        const choice = params.get("choice") || "Nothing";
+        const student = params.get("STUD");
+
+        const prefix = student ? `${student}, you` : "You";
+        document.getElementById("my_result").textContent = `${prefix} selected: ${choice}. Good luck`;
+    </script>
+</body>
+
+</html>

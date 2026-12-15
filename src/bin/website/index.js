@@ -5,3 +5,4 @@ function on() {
 function off() {
     fetch("/set_led/false")
 }
+
