@@ -39,7 +39,7 @@ const SSID: &str = match option_env!("SSID") {
 
 const PASSWORD: Option<&str> = option_env!("PASSWORD");
 
-const INTERVAL: Duration = Duration::from_millis(100);
+const INTERVAL: Duration = Duration::from_millis(10000);
 
 use panic_rtt_target as _;
 // use esp_alloc as _;
