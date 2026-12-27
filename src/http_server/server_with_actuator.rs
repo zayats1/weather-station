@@ -74,7 +74,7 @@ impl AppWithStateBuilder for AppProps {
                 }),
             )
             .route(
-                ("/set_led", picoserve::routing::parse_path_segment::<bool>()),
+                ("/set_actuator", picoserve::routing::parse_path_segment::<bool>()),
                 post(
                     |led_is_on: bool, State(SharedLed(led)): State<SharedLed>| async move {
                         println!("Setting led to {}", if led_is_on { "ON" } else { "OFF" });
