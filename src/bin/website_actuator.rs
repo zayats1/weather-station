@@ -85,7 +85,7 @@ impl AppBuilder for AppProps {
             },
         )
         .route(
-            ("/set_actuator", parse_path_segment()),
+            ("/set_led", parse_path_segment()),
             get(
                 |led_is_on: bool, State(SharedLed(led)): State<SharedLed>| async move {
                     println!("Setting led to {}", if led_is_on { "ON" } else { "OFF" });
