@@ -11,6 +11,7 @@ use picoserve::extract::State;
 
 use picoserve::response::DebugValue;
 use picoserve::routing::get;
+use picoserve::routing::post;
 
 use crate::ServerReceiver;
 pub type LedMutex = Mutex<CriticalSectionRawMutex, Output<'static>>;
@@ -74,7 +75,7 @@ impl AppWithStateBuilder for AppProps {
             )
             .route(
                 ("/set_led", picoserve::routing::parse_path_segment::<bool>()),
-                get(
+                post(
                     |led_is_on: bool, State(SharedLed(led)): State<SharedLed>| async move {
                         println!("Setting led to {}", if led_is_on { "ON" } else { "OFF" });
                         let mut led = led.lock().await;
