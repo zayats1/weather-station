@@ -5,7 +5,6 @@ use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::mutex::Mutex;
 use esp_hal::gpio::Output;
 use heapless::String;
-use picoserve::AppRouter;
 use picoserve::AppWithStateBuilder;
 use picoserve::extract::State;
 
