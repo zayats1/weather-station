@@ -22,7 +22,7 @@ use picoserve::{AppRouter, AppWithStateBuilder};
 
 use defmt::{debug, info};
 use esp_hal::i2c::master::I2c;
-use weather_station::http_server::server_with_actuator::{AppState, web_task,LedMutex,SharedLed};
+use weather_station::http_server::server_with_actuator::{AppState,LedMutex,SharedLed};
 use weather_station::http_server::server_with_actuator::AppProps;
 use weather_station::network::dhcp::run_dhcp;
 use weather_station::network::network_tasks::connection_ap;
@@ -38,9 +38,11 @@ const SSID: &str = match option_env!("SSID") {
     None => "WeatherStation",
 };
 
+const CONCURENT_WEB_TASKS:usize = 3;
+
 const PASSWORD: Option<&str> = option_env!("PASSWORD");
 
-const INTERVAL: Duration = Duration::from_millis(10000);
+const INTERVAL: Duration = Duration::from_millis(100);
 
 use panic_rtt_target as _;
 // use esp_alloc as _;
@@ -181,8 +183,9 @@ async fn main(spawner: Spawner) {
         })
         .keep_connection_alive()
     );
-
-    spawner.spawn(web_task(stack, app, config, AppState::new(server_receiver,shared_led)).unwrap());
+    for id in 0..CONCURENT_WEB_TASKS {
+        spawner.spawn(web_task(id,stack, app, config, AppState::new(server_receiver,shared_led)).unwrap());
+    }
 
     let timg1 = TimerGroup::new(peripherals.TIMG1);
     let one_shot = OneShotTimer::new(timg1.timer0).into_async();
@@ -219,4 +222,22 @@ async fn main(spawner: Spawner) {
         }
         Timer::after(INTERVAL).await;
     }
+}
+#[embassy_executor::task(pool_size = CONCURENT_WEB_TASKS)]
+pub async fn web_task(
+    _id: usize,
+    stack: embassy_net::Stack<'static>,
+    app: &'static AppRouter<AppProps>,
+    config: &'static picoserve::Config,
+    state: AppState,
+) -> ! {
+    let port = 80;
+    let mut tcp_rx_buffer = [0; 1024];
+    let mut tcp_tx_buffer = [0; 1024];
+    let mut http_buffer = [0; 2048];
+
+    picoserve::Server::new(&app.shared().with_state(state), config, &mut http_buffer)
+        .listen_and_serve(0, stack, port, &mut tcp_rx_buffer, &mut tcp_tx_buffer)
+        .await
+        .into_never()
 }

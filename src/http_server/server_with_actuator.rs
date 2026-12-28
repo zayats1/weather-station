@@ -79,8 +79,7 @@ impl AppWithStateBuilder for AppProps {
                     |led_is_on: bool, State(SharedLed(led)): State<SharedLed>| async move {
                         println!("Setting led to {}", if led_is_on { "ON" } else { "OFF" });
                         let mut led = led.lock().await;
-                        if !led_is_on {
-                            //inverted logic for some reason
+                        if led_is_on {
                             led.set_high();
                         } else {
                             led.set_low();
@@ -93,20 +92,3 @@ impl AppWithStateBuilder for AppProps {
     }
 }
 
-#[embassy_executor::task]
-pub async fn web_task(
-    stack: embassy_net::Stack<'static>,
-    app: &'static AppRouter<AppProps>,
-    config: &'static picoserve::Config,
-    state: AppState,
-) -> ! {
-    let port = 80;
-    let mut tcp_rx_buffer = [0; 1024];
-    let mut tcp_tx_buffer = [0; 1024];
-    let mut http_buffer = [0; 2048];
-
-    picoserve::Server::new(&app.shared().with_state(state), config, &mut http_buffer)
-        .listen_and_serve(0, stack, port, &mut tcp_rx_buffer, &mut tcp_tx_buffer)
-        .await
-        .into_never()
-}
