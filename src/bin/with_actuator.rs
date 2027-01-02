@@ -65,7 +65,7 @@ async fn main(spawner: Spawner) {
 
     // THIS IS IMPORTANT FOR WIFI AND BLE: You MUST start the scheduler
     // before initializing the radio!
-    esp_rtos::start(timg0.timer0, peripherals.FROM_CPU_INTR0);
+    esp_rtos::start(timg0.timer0);
 
     
     let access_point_config = if let Some(password) = PASSWORD {
